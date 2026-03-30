@@ -113,6 +113,18 @@ export const apiService = {
   },
 
   /**
+   * Get individual company financial detail
+   */
+  async getCompanyDetail(request: {
+    company: Company;
+    years: string[];
+    fs_div: string;
+  }): Promise<any> {
+    const response = await api.post('/api/financial/detail', request);
+    return response.data;
+  },
+
+  /**
    * Export to Excel with enhanced options
    */
   async exportToExcel(

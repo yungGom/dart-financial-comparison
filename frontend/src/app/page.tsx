@@ -42,15 +42,21 @@ import {
   TrendingUp as TrendingUpIcon,
   CheckCircle as CheckCircleIcon,
   AccountTree as AccountTreeIcon,
-  Description as DescriptionIcon
+  Description as DescriptionIcon,
+  CompareArrows as CompareArrowsIcon,
+  Analytics as AnalyticsIcon,
 } from '@mui/icons-material';
 import CompanySearch from '@/components/CompanySearch';
 import AccountSelector from '@/components/AccountSelector';
 import ComparisonTable from '@/components/ComparisonTable';
+import CompanyDetail from '@/components/CompanyDetail';
 import { apiService } from '@/services/api';
 import { Company, ComparisonRequest, ComparisonSummary, FsDiv } from '@/types/financial';
 
 export default function Home() {
+  // 모드 관리 (비교 분석 / 개별 조회)
+  const [mode, setMode] = useState<'comparison' | 'detail'>('detail');
+
   // 상태 관리
   const [activeStep, setActiveStep] = useState(0);
   const [selectedCompanies, setSelectedCompanies] = useState<Company[]>([]);
@@ -234,13 +240,80 @@ export default function Home() {
                 color: 'rgba(255,255,255,0.9)',
                 fontWeight: 300,
                 maxWidth: '600px',
-                mx: 'auto'
+                mx: 'auto',
+                mb: 4
               }}
             >
-              여러 기업의 재무제표를 한눈에 비교하고 Excel로 내보내세요
+              기업의 재무제표를 조회하고 비교 분석하세요
             </Typography>
+
+            {/* 모드 전환 탭 */}
+            <Box
+              sx={{
+                display: 'inline-flex',
+                background: 'rgba(255,255,255,0.2)',
+                backdropFilter: 'blur(10px)',
+                borderRadius: 3,
+                p: 0.5,
+              }}
+            >
+              <Button
+                startIcon={<AnalyticsIcon />}
+                onClick={() => setMode('detail')}
+                sx={{
+                  px: 4,
+                  py: 1.5,
+                  borderRadius: 2.5,
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  textTransform: 'none',
+                  transition: 'all 0.3s',
+                  color: mode === 'detail' ? '#667eea' : 'rgba(255,255,255,0.9)',
+                  background: mode === 'detail' ? 'rgba(255,255,255,0.95)' : 'transparent',
+                  boxShadow: mode === 'detail' ? '0 4px 15px rgba(0,0,0,0.15)' : 'none',
+                  '&:hover': {
+                    background: mode === 'detail' ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.15)',
+                  },
+                }}
+              >
+                개별 재무정보
+              </Button>
+              <Button
+                startIcon={<CompareArrowsIcon />}
+                onClick={() => setMode('comparison')}
+                sx={{
+                  px: 4,
+                  py: 1.5,
+                  borderRadius: 2.5,
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  textTransform: 'none',
+                  transition: 'all 0.3s',
+                  color: mode === 'comparison' ? '#667eea' : 'rgba(255,255,255,0.9)',
+                  background: mode === 'comparison' ? 'rgba(255,255,255,0.95)' : 'transparent',
+                  boxShadow: mode === 'comparison' ? '0 4px 15px rgba(0,0,0,0.15)' : 'none',
+                  '&:hover': {
+                    background: mode === 'comparison' ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.15)',
+                  },
+                }}
+              >
+                기업 비교 분석
+              </Button>
+            </Box>
           </Box>
         </Fade>
+
+        {/* 개별 재무정보 모드 */}
+        {mode === 'detail' && (
+          <Fade in timeout={600}>
+            <Box>
+              <CompanyDetail />
+            </Box>
+          </Fade>
+        )}
+
+        {/* 비교 분석 모드 */}
+        {mode === 'comparison' && (<>
 
         {/* 진행 상황 표시 */}
         {progress > 0 && (
@@ -861,6 +934,8 @@ export default function Home() {
             </Paper>
           </Fade>
         )}
+
+        </>)}
 
         {/* 알림 메시지 */}
         <Snackbar

@@ -273,6 +273,88 @@ async def create_comparison(
     }
 
 
+@app.post("/api/financial/detail")
+async def get_company_detail(
+    request_data: Dict[str, Any]
+) -> Dict[str, Any]:
+    """
+    개별 기업 재무정보 상세 조회
+
+    Request body:
+        {
+            "company": {"corp_code": "...", "name": "..."},
+            "years": ["2025", "2024", "2023"],
+            "fs_div": "CFS"
+        }
+
+    Returns:
+        연도별 재무제표, 재무비율, 주요 재무 항목 요약
+    """
+    company = request_data.get('company', {})
+    years = request_data.get('years', [])
+    fs_div = request_data.get('fs_div', 'CFS')
+
+    if not company or not years:
+        raise HTTPException(status_code=400, detail="기업과 연도를 선택해주세요.")
+
+    if fs_div not in ['CFS', 'OFS']:
+        raise HTTPException(status_code=400, detail="fs_div는 'CFS'(연결) 또는 'OFS'(별도)만 가능합니다.")
+
+    corp_code = company['corp_code']
+    company_name = company['name']
+
+    yearly_data = {}
+    key_metrics_trend = []
+
+    for year in sorted(years):
+        statements = dart_client.get_financial_statements(corp_code, year, fs_div=fs_div)
+
+        if statements:
+            stmt_list = statements.get('list', [])
+            ratios = calculator.calculate_all_ratios(stmt_list)
+            df = calculator.extract_financial_data(stmt_list)
+
+            # 주요 재무항목 추출
+            key_items = {}
+            for item_key, account_ids in calculator.account_mapping.items():
+                value = calculator.get_account_value(df, account_ids)
+                key_items[item_key] = value
+
+            yearly_data[year] = {
+                'statements': stmt_list,
+                'ratios': ratios,
+                'key_items': key_items,
+            }
+
+            # 트렌드 데이터
+            key_metrics_trend.append({
+                'year': year,
+                'revenue': key_items.get('revenue', 0),
+                'operating_profit': key_items.get('operating_profit', 0),
+                'net_income': key_items.get('net_income', 0),
+                'total_assets': key_items.get('total_assets', 0),
+                'total_equity': key_items.get('total_equity', 0),
+                'total_liabilities': key_items.get('total_liabilities', 0),
+                'roe': ratios.get('profitability', {}).get('roe', 0),
+                'roa': ratios.get('profitability', {}).get('roa', 0),
+                'operating_margin': ratios.get('profitability', {}).get('operating_margin', 0),
+                'debt_to_equity': ratios.get('stability', {}).get('debt_to_equity', 0),
+                'current_ratio': ratios.get('stability', {}).get('current_ratio', 0),
+            })
+
+    if not yearly_data:
+        raise HTTPException(status_code=404, detail="재무제표 데이터를 찾을 수 없습니다.")
+
+    return {
+        'company_name': company_name,
+        'corp_code': corp_code,
+        'fs_div': fs_div,
+        'fs_div_name': '연결재무제표' if fs_div == 'CFS' else '별도재무제표',
+        'yearly_data': yearly_data,
+        'trend': key_metrics_trend,
+    }
+
+
 @app.post("/api/export/excel")
 async def export_to_excel(
     request_data: Dict[str, Any]
